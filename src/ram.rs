@@ -1,9 +1,5 @@
 use crate::{print, println};
 
-#[derive(Copy, Clone, Debug)]
-pub struct CpuRam {
-    pub ram_data: [u8; 0x10000],
-}
 
 pub fn ram_clear() -> CpuRam {
     let temp_ram = CpuRam {

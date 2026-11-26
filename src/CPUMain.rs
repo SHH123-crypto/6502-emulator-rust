@@ -1,5 +1,10 @@
 use core::ops::Not;
 
+pub struct Emulator {
+    CPU: cpuReg,
+    RAM: CpuRam,
+}
+
 pub static mosCPU: cpuReg = cpuReg {
     a: 0x00,
     x: 0x00,
@@ -15,6 +20,11 @@ pub struct CpuRam {
 }
 
 impl CpuRam {
+    pub fn new() -> Self {
+        Self {
+            ram_data: [0; 0x10000],
+        }
+    }
     pub fn ram_clear(&mut self) {
         self.ram_data = [0; 0x10000];
     }
@@ -24,19 +34,19 @@ pub static mut RAM: CpuRam = CpuRam {
 };
 
 pub mod Bus {
+    use crate::CpuRam;
+    //use super::RAM;
 
-    use super::RAM;
-
-    pub fn ram_read(addr: u16) -> u8 {
+    pub fn ram_read(ram: CpuRam, addr: u16) -> u8 {
         //this needs to read from ram
-        unsafe { RAM.ram_data[addr as usize] }
+        unsafe { ram.ram_data[addr as usize] }
     }
 
-    pub fn ram_write(addr: u16, data: u8) {
+    pub fn ram_write(mut ram: CpuRam, addr: u16, data: u8) {
         //this needs to write to ram
         //unsafe {
         unsafe {
-            RAM.ram_data[addr as usize] = data;
+            ram.ram_data[addr as usize] = data;
         }
         //}
     }
@@ -73,6 +83,16 @@ pub struct cpuReg {
 }
 
 impl cpuReg {
+    pub fn new() -> Self{
+        Self {
+            a: 0,
+            x: 0,
+            y: 0,
+            stkp: 0,
+            pc: 0,
+            status: 0,
+        }
+    }
     pub fn get_flag(&self, flag: Flags6502) -> bool {
         self.status & flag as u8 != 0
     }
@@ -85,10 +105,10 @@ impl cpuReg {
         }
     }
 
-    pub fn cpu_reset(&mut self) {
+    pub fn cpu_reset(&mut self, ram: CpuRam) {
         let addr_abs: u16 = 0xFFFC;
-        let lo: u16 = Bus::ram_read(addr_abs + 0).into();
-        let hi: u16 = Bus::ram_read(addr_abs + 1).into();
+        let lo: u16 = Bus::ram_read(ram, addr_abs + 0).into();
+        let hi: u16 = Bus::ram_read(ram, addr_abs + 1).into();
         self.pc = (hi << 8) | lo;
         self.a = 0;
         self.x = 0;

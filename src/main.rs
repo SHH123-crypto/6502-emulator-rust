@@ -8,8 +8,9 @@ use core::panic::PanicInfo;
 pub mod CPUMain;
 pub mod logger;
 use CPUMain::Bus;
-use CPUMain::RAM;
-use CPUMain::mosCPU;
+use CPUMain::CpuRam;
+use CPUMain::cpuReg;
+use CPUMain::Flags6502;
 
 /*
 change the read and writes to volatile read and writes and
@@ -92,21 +93,41 @@ global_asm!(
     "ud2",
 );
 
+struct testEmulator {
+    ram: CpuRam,
+    cpu: cpuReg,
+}
+
+
+
 #[unsafe(no_mangle)]
 pub extern "C" fn r_main() -> ! {
-    /*
-    Currently we have to keep our global variables immutable simply because
-    rust doesn't allow us to make them mutable and change stuff within them
-    we have to find a workaround exact error is shared reference to mutable static
-    so we have made the global variables immutable for now
-    */
-    unsafe {
-        CPUMain::mosCPU.cpu_reset();
-        let test_flag: CPUMain::Flags6502 = CPUMain::Flags6502::D;
-        assert_eq!(CPUMain::mosCPU.status, 0);
-        CPUMain::mosCPU.set_flag(test_flag, true);
-        assert_eq!(CPUMain::mosCPU.status, 0x8);
+    let mut emul: testEmulator = testEmulator {
+        ram: CpuRam::new(),
+        cpu: cpuReg::new(),
+    };
+    emul.ram.ram_clear();
+    emul.cpu.cpu_reset(emul.ram);
+    Bus::ram_write(emul.ram, 0x0123, 12);
+    let ram_val: u8 = Bus::ram_read(emul.ram, 0x0123);
+    println!("{}", ram_val);
+    if ram_val != 12 {
+        println!("ram writing failed");
+        logger::exit_syscall(1);
     }
+    let tFlag: Flags6502 = Flags6502::B;
+    let mut stat_val_b = emul.cpu.get_flag(tFlag);
+    if stat_val_b != false {
+        println!("flag stuff failed pre setting");
+        logger::exit_syscall(1);
+    }
+    emul.cpu.set_flag(tFlag, true);
+    stat_val_b = emul.cpu.get_flag(tFlag);
+    if stat_val_b != true {
+        println!("flag stuff failed post setting");
+        logger::exit_syscall(1);
+    }
+    println!("on gang everything worked");
     logger::exit_syscall(0);
 }
 
