@@ -107,10 +107,9 @@ pub extern "C" fn r_main() -> ! {
         cpu: cpuReg::new(),
     };
     emul.ram.ram_clear();
-    emul.cpu.cpu_reset(emul.ram);
-    Bus::ram_write(emul.ram, 0x0123, 12);
-    let ram_val: u8 = Bus::ram_read(emul.ram, 0x0123);
-    println!("{}", ram_val);
+    emul.cpu.cpu_reset(&emul.ram);
+    Bus::ram_write(&mut emul.ram, 0x0123, 12);
+    let ram_val: u8 = Bus::ram_read(&emul.ram, 0x0123);
     if ram_val != 12 {
         println!("ram writing failed");
         logger::exit_syscall(1);

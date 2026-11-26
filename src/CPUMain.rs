@@ -14,7 +14,7 @@ pub static mosCPU: cpuReg = cpuReg {
     status: 0x00,
 };
 
-#[derive(Copy, Clone, Debug)]
+#[derive(Debug)]
 pub struct CpuRam {
     pub ram_data: [u8; 0x10000],
 }
@@ -37,12 +37,12 @@ pub mod Bus {
     use crate::CpuRam;
     //use super::RAM;
 
-    pub fn ram_read(ram: CpuRam, addr: u16) -> u8 {
+    pub fn ram_read(ram: &CpuRam, addr: u16) -> u8 {
         //this needs to read from ram
         unsafe { ram.ram_data[addr as usize] }
     }
 
-    pub fn ram_write(mut ram: CpuRam, addr: u16, data: u8) {
+    pub fn ram_write(ram: &mut CpuRam, addr: u16, data: u8) {
         //this needs to write to ram
         //unsafe {
         unsafe {
@@ -105,10 +105,10 @@ impl cpuReg {
         }
     }
 
-    pub fn cpu_reset(&mut self, ram: CpuRam) {
+    pub fn cpu_reset(&mut self, ram: &CpuRam) {
         let addr_abs: u16 = 0xFFFC;
-        let lo: u16 = Bus::ram_read(ram, addr_abs + 0).into();
-        let hi: u16 = Bus::ram_read(ram, addr_abs + 1).into();
+        let lo: u16 = Bus::ram_read(&ram, addr_abs + 0).into();
+        let hi: u16 = Bus::ram_read(&ram, addr_abs + 1).into();
         self.pc = (hi << 8) | lo;
         self.a = 0;
         self.x = 0;
