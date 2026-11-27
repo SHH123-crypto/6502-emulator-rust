@@ -1,5 +1,87 @@
 use core::ops::Not;
 
+
+enum AddressingMode {
+    Accum, //Accumulator Addressing
+    IMM, //Immediate Address
+    Absolute, //Absolute Addressing
+    ZP, //Zero Page Addressing
+    ZPX, //Indexed Zero Page Addressing X
+    ZPY, //Indexed Zero Page Addressing y
+    ABSX, //Indexed Absolute Addressing X
+    ABSY, //Indexed Absolute Addressing Y
+    Implied, //Implied Addressing
+    Relative, //Relative Addressing
+    INDX, //Indexed Indirect Addressing X
+    INDY, //Indexed Indirect Addressing Y
+    Indirect, //Absolute Indirect
+}
+
+enum InstructionType {
+    ADC,
+    AND,
+    ASL,
+    BCC,
+    BCS,
+    BEQ,
+    BIT,
+    BMI,
+    BNE,
+    BPL,
+    BRK,
+    BVC,
+    BVS,
+    CLC,
+    CLD,
+    CLI,
+    CMP,
+    CPX,
+    CPY,
+    DEC,
+    DEX,
+    DEY,
+    EOR,
+    INC,
+    INX,
+    INY,
+    JMP,
+    JSR,
+    LDA,
+    LDX,
+    LDY,
+    LSR,
+    NOP,
+    ORA,
+    PHA,
+    PHP,
+    PLA,
+    PLP,
+    ROL,
+    ROR,
+    RTI,
+    RTS,
+    SBC,
+    SEC,
+    SED,
+    SEI,
+    STA,
+    STX,
+    STY,
+    TAX,
+    TAY,
+    TSX,
+    TXA,
+    TXS,
+    TYA,
+}
+
+struct Instruction {
+    type: InstructionType,
+    mode: AddressingMode,
+    cycles: u8,
+}
+
+
 pub struct Emulator {
     CPU: cpuReg,
     RAM: CpuRam,
@@ -116,4 +198,9 @@ impl cpuReg {
         self.stkp = 0xFD;
         self.status = 0x00;
     }
+
+    pub fn ADC() {
+
+    }
+    
 }
