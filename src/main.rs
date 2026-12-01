@@ -7,11 +7,11 @@ use core::ffi::c_void;
 use core::panic::PanicInfo;
 pub mod CPUMain;
 pub mod logger;
+pub mod Opcode;
 use CPUMain::Bus;
 use CPUMain::CpuRam;
 use CPUMain::cpuReg;
 use CPUMain::Flags6502;
-
 /*
 change the read and writes to volatile read and writes and
 also check the mem functions one more time just in case
@@ -34,7 +34,6 @@ pub unsafe extern "C" fn memcmp(ptr1: *const c_void, ptr2: *const c_void, count:
         }
     }
 
-    0
 }
 
 #[unsafe(no_mangle)]

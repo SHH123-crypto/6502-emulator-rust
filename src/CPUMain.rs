@@ -1,86 +1,6 @@
 use core::ops::Not;
 
 
-enum AddressingMode {
-    Accum, //Accumulator Addressing
-    IMM, //Immediate Address
-    Absolute, //Absolute Addressing
-    ZP, //Zero Page Addressing
-    ZPX, //Indexed Zero Page Addressing X
-    ZPY, //Indexed Zero Page Addressing y
-    ABSX, //Indexed Absolute Addressing X
-    ABSY, //Indexed Absolute Addressing Y
-    Implied, //Implied Addressing
-    Relative, //Relative Addressing
-    INDX, //Indexed Indirect Addressing X
-    INDY, //Indexed Indirect Addressing Y
-    Indirect, //Absolute Indirect
-}
-
-enum InstructionType {
-    ADC,
-    AND,
-    ASL,
-    BCC,
-    BCS,
-    BEQ,
-    BIT,
-    BMI,
-    BNE,
-    BPL,
-    BRK,
-    BVC,
-    BVS,
-    CLC,
-    CLD,
-    CLI,
-    CMP,
-    CPX,
-    CPY,
-    DEC,
-    DEX,
-    DEY,
-    EOR,
-    INC,
-    INX,
-    INY,
-    JMP,
-    JSR,
-    LDA,
-    LDX,
-    LDY,
-    LSR,
-    NOP,
-    ORA,
-    PHA,
-    PHP,
-    PLA,
-    PLP,
-    ROL,
-    ROR,
-    RTI,
-    RTS,
-    SBC,
-    SEC,
-    SED,
-    SEI,
-    STA,
-    STX,
-    STY,
-    TAX,
-    TAY,
-    TSX,
-    TXA,
-    TXS,
-    TYA,
-}
-
-struct Instruction {
-    type: InstructionType,
-    mode: AddressingMode,
-    cycles: u8,
-}
-
 
 pub struct Emulator {
     CPU: cpuReg,
@@ -199,8 +119,40 @@ impl cpuReg {
         self.status = 0x00;
     }
 
-    pub fn ADC() {
-
+    pub fn fetch_byte(&mut self, ram: &CpuRam) {
+        let val = Bus::ram_read(&ram, self.pc);
+        self.pc = self.pc + 1;
+        val
     }
+
+    fn adc(&mut self, val: u8) {
+        let a = self.a; 
+        let carry_in = u16::from(self.get_flag(Flags6502::C)); 
+        let binary_sum = a as u16 + val as u16 + carry_in;
+        self.set_flag(Flags6502::Z, binary_sum as u8 == 0);
+        let mut sum = binary_sum;
+        if self.get_flag(Flags6502::D) {
+            let mut low = (a & 0x0F) as u16 + (val & 0x0F) as u16 + carry_in;
+            if low >= 0x0A {
+                low = ((low + 0x06) & 0x0F) + 0x10;
+            }
+            sum = (a as u16 & 0xF0) + (val as u16 & 0xF0) + low;
+            let intermediate = sum as u8;
+            let overflow = (!(a ^ val) & (a ^ intermediate) & 0x80) != 0;
+            self.set_flag(Flags6502::V, overflow);
+            self.set_flag(Flags6502::N, intermediate & 0x80 != 0);
+            if sum >= 0xA0 {
+                sum += 0x60;
+            }
+        } else {
+            let result = sum as u8;
+            let overflow = (!(a ^ val) & (a ^ result) & 0x80) != 0;
+            self.set_flag(Flags6502::V, overflow);
+            self.set_flag(Flags6502::N, result & 0x80 != 0);
+        }
+        self.set_flag(Flags6502::C, sum > 0xFF);
+        self.a = sum as u8;
+    }
+    
     
 }
