@@ -154,5 +154,13 @@ impl cpuReg {
         self.a = sum as u8;
     }
     
+    fn and(&mut self, val: u8) {
+        let result: u8 = val & self.A
+        if self.A == 0 {
+            self.set_flag(Flags6502::Z, true);
+        }
+        self.set_flag(Flags6502::N, result & 0x80 != 0);
+    }
+    
     
 }
