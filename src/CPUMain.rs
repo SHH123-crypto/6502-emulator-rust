@@ -161,6 +161,45 @@ impl cpuReg {
         }
         self.set_flag(Flags6502::N, result & 0x80 != 0);
     }
+
+    fn asl(&mut self, mut mem_val: u8) {
+        if mem_val == 0 {
+            mem_val = self.A;
+        }
+        let last_bit = mem_val & 0x80;
+        self.set_flag(Flags6502::C, last_bit == 1);
+        let result = mem_val << 1;
+        self.set_flag(Flags6502::N, result == 1);
+        if result == 0 {
+            self.set_flag(Flags6502::Z, true);
+        }
+    }
+
+    fn bcc(&mut self, offset: u8) {
+        if !(self.get_flag(Flags6502::C)) {    
+            self.pc += (offset as u16);
+        }
+    }
+
+    fn bcs(&mut self, offset: u8) {
+        if self.get_flag(Flags6502::C) {
+            self.pc += (offset as u16);
+        }
+    }
+
+    fn beq(&mut self, offset: u8) {
+        if self.get_flag(Flags6502::Z) {
+            self.pc += (offset as u16);
+        }
+    }
+
+    fn bit(&mut self, val: u8) {
+        let result = self.A & val;
+        self.set_flag(Flags6502::Z, result == 0);
+        self.set_flag(Flags6502::V, val & 0x40 == 1);
+        self.set_flag(Flags6502::N, val & 0x80 == 1);
+    }
+
     
     
 }
