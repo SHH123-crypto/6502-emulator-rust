@@ -119,7 +119,7 @@ impl cpuReg {
         self.status = 0x00;
     }
 
-    pub fn fetch_byte(&mut self, ram: &CpuRam) {
+    pub fn fetch_byte(&mut self, ram: &CpuRam) -> u8 {
         let val = Bus::ram_read(&ram, self.pc);
         self.pc = self.pc + 1;
         val
@@ -155,8 +155,8 @@ impl cpuReg {
     }
     
     fn and(&mut self, val: u8) {
-        let result: u8 = val & self.A
-        if self.A == 0 {
+        let result: u8 = val & self.a;
+        if self.a == 0 {
             self.set_flag(Flags6502::Z, true);
         }
         self.set_flag(Flags6502::N, result & 0x80 != 0);
@@ -164,7 +164,7 @@ impl cpuReg {
 
     fn asl(&mut self, mut mem_val: u8) {
         if mem_val == 0 {
-            mem_val = self.A;
+            mem_val = self.a;
         }
         let last_bit = mem_val & 0x80;
         self.set_flag(Flags6502::C, last_bit == 1);
@@ -194,11 +194,67 @@ impl cpuReg {
     }
 
     fn bit(&mut self, val: u8) {
-        let result = self.A & val;
+        let result = self.a & val;
         self.set_flag(Flags6502::Z, result == 0);
         self.set_flag(Flags6502::V, val & 0x40 == 1);
         self.set_flag(Flags6502::N, val & 0x80 == 1);
     }
+
+    fn bmi(&mut self, offset: u8) {
+        if self.get_flag(Flags6502::N) {
+            self.pc += (offset as u16);
+        }
+    }
+
+    fn bne(&mut self, offset: u8) {
+        if !(self.get_flag(Flags6502::Z)) {
+            self.pc += (offset as u16);
+        }
+    }
+
+    fn bpl(&mut self, offset: u8) {
+        if !(self.get_flag(Flags6502::N)) {
+            self.pc += (offset as u16);
+        }
+    }
+
+    /*
+     The return address pushed to the stack is       *
+     PC+2, providing an extra byte of spacing for a break mark
+     (identifying a reason for the break.)
+     The status register will be pushed to the stack with the break
+     flag set to 1. However, when retrieved during RTI or by a PLP
+     instruction, the break flag will be ignored.
+     The interrupt disable flag is not set automatically.
+     */
+    fn brk(&mut self) {}
+
+    fn bvc(&mut self, offset: u8) {
+        if self.get_flag(Flags6502::V) {
+            self.pc += (offset as u16);
+        }
+    }
+
+    fn bvs(&mut self, offset: u8) {
+        if !(self.get_flag(Flags6502::V)) {
+            self.pc += (offset as u16);
+        }
+    }
+
+
+    fn clc(&mut self) {
+        self.set_flag(Flags6502::C, false);
+    }
+
+    fn cld(&mut self) {
+        self.set_flag(Flags6502::D, false);
+    }
+
+    fn cli(&mut self) {
+        self.set_flag(Flags6502::I, false);
+    }
+
+
 
     
     
