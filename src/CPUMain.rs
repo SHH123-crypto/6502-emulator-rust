@@ -106,8 +106,11 @@ impl cpuReg {
             self.status &= !flag as u8;
         }
     }
+}
 
-    pub fn cpu_reset(&mut self, ram: &CpuRam) {
+impl Emulator {
+
+    pub fn cpu_reset(&mut self) {
         let addr_abs: u16 = 0xFFFC;
         let lo: u16 = Bus::ram_read(&ram, addr_abs + 0).into();
         let hi: u16 = Bus::ram_read(&ram, addr_abs + 1).into();
@@ -254,8 +257,9 @@ impl cpuReg {
         self.set_flag(Flags6502::I, false);
     }
 
+    fn clv(&mut self) {
+        self.set_flag(Flags6502::V, false);
+    }
 
-
-    
     
 }
