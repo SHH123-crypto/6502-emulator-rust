@@ -116,7 +116,7 @@ impl Emulator {
         self.cpu.stkp = self.cpu.stkp.wrapping_sub(1);
     }
 
-    fn pop(&mut self) -> u8 {
+    fn pull(&mut self) -> u8 {
         self.cpu.stkp = self.cpu.stkp.wrapping_add(1);
         let addr = 0x0100 + self.cpu.stkp as u16;
         let val = Bus::ram_read(&self.ram, addr);
@@ -246,16 +246,14 @@ impl Emulator {
         }
     }
 
-    /*
-     *   The return address pushed to the stack is PC+2, providing an extra byte
-     *   of spacing for a break mark (identifying a reason for the break.)
-     *
-     *   The status register will be pushed to the stack with the break flag set
-     *   to 1. However, when retrieved during RTI or by a PLP instruction, the
-     *   break flag will be ignored. The interrupt disable flag is not set
-     *   automatically.
-     */
-    fn brk(&mut self) {}
+    fn brk(&mut self) {
+        let ret_addr = self.cpu.pc + 2;
+        let lo: u8 = (ret_addr >> 8) as u8;
+        let hi: u8 = ret_addr as u8;
+        self.push(hi);
+        self.push(lo);
+        self.cpu.set_flag(Flags6502::B, false);
+    }
 
     fn bvc(&mut self, offset: u8) {
         if self.cpu.get_flag(Flags6502::V) {
@@ -305,12 +303,8 @@ impl Emulator {
 
     fn dec(&mut self, mut operand: u8) -> u8 {
         operand -= 1;
-        if operand < 0 {
-            self.cpu.set_flag(Flags6502::N, true);
-        }
-        else if operand == 0 {
-            self.cpu.set_flag(Flags6502::Z, true);
-        }
+        self.cpu.set_flag(Flags6502::N, operand & 0x80 != 0);
+        self.cpu.set_flag(Flags6502::Z, operand == 0);
         operand
     }
 
@@ -337,7 +331,7 @@ impl Emulator {
     fn eor(&mut self, operand: u8) {
         let result = self.cpu.a ^ operand;
         self.cpu.set_flag(Flags6502::Z, result == 0);
-        self.cpu.set_flag(Flags6502::N, result < 0);
+        self.cpu.set_flag(Flags6502::N, result & 0x80 != 0);
     }
 
     fn inc(&mut self, mut operand: u8) -> u8 {
@@ -353,12 +347,8 @@ impl Emulator {
 
     fn inx(&mut self) {
         self.cpu.x += 1;
-        if self.cpu.x < 0 {
-            self.cpu.set_flag(Flags6502::N, true);
-        }
-        else if self.cpu.x == 0 {
-            self.cpu.set_flag(Flags6502::Z, true);
-        }
+        self.cpu.set_flag(Flags6502::N, self.cpu.x & 0x80 != 0);
+        self.cpu.set_flag(Flags6502::Z, self.cpu.x == 0);
     }
 
     fn iny(&mut self) {
@@ -375,7 +365,7 @@ impl Emulator {
         self.cpu.pc = addr;
     }
 
-    fn jsr(&mut self, addr: u16) {
+    fn jsr(&mut self) {
         let ret_addr = self.cpu.pc - 1;
         self.push((ret_addr >> 8) as u8);
         self.push(ret_addr as u8);
@@ -383,19 +373,19 @@ impl Emulator {
 
     fn lda(&mut self, val: u8) {
         self.cpu.set_flag(Flags6502::Z, val == 0);
-        self.cpu.set_flag(Flags6502::N, val < 0);
+        self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
         self.cpu.a = val;
     }
 
     fn ldx(&mut self, val: u8) {
         self.cpu.set_flag(Flags6502::Z, val == 0);
-        self.cpu.set_flag(Flags6502::N, val < 0);
+        self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
         self.cpu.x = val;
     }
 
     fn ldy(&mut self, val: u8) {
         self.cpu.set_flag(Flags6502::Z, val == 0);
-        self.cpu.set_flag(Flags6502::N, val < 0);
+        self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
         self.cpu.y = val;
     }
 
@@ -424,6 +414,170 @@ impl Emulator {
         self.cpu.set_flag(Flags6502::Z, result == 0);
         self.cpu.set_flag(Flags6502::N, result & 0x80 != 0);
     }
+
+    fn pha(&mut self) {
+        self.push(self.cpu.a);
+    }
+
+    fn php(&mut self) {
+        self.push(self.cpu.status);
+    }
+
+    fn pla(&mut self) {
+        let val = self.pull();
+        self.cpu.set_flag(Flags6502::Z, val == 0);
+        self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
+        self.cpu.a = val;
+    }
+
+    fn plp(&mut self) {
+        let val = self.pull();
+        self.cpu.status = val;
+        self.cpu.set_flag(Flags6502::C, 0x01 & val != 0);
+        self.cpu.set_flag(Flags6502::Z, 0x02 & val != 0);
+        self.cpu.set_flag(Flags6502::I, 0x04 & val != 0);
+        self.cpu.set_flag(Flags6502::D, 0x08 & val != 0);
+        self.cpu.set_flag(Flags6502::B, 0x10 & val != 0);
+        self.cpu.set_flag(Flags6502::U, 0x20 & val != 0);
+        self.cpu.set_flag(Flags6502::V, 0x40 & val != 0);
+        self.cpu.set_flag(Flags6502::N, 0x80 & val != 0);
+    }
+
+    fn rol(&mut self, mut val: u8) {
+        if val == 0 {
+            val = self.cpu.a;
+        }
+        self.cpu.set_flag(Flags6502::C, 0x80 & val != 0);
+        val = val << 1;
+        self.cpu.set_flag(Flags6502::Z, val == 0);
+        self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
+    }
+
+    fn ror(&mut self, mut val: u8) {
+        if val == 0 {
+            val = self.cpu.a;
+        }
+        self.cpu.set_flag(Flags6502::C, 0x80 & val != 0);
+        val = val >> 1;
+        self.cpu.set_flag(Flags6502::Z, val == 0);
+        self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
+    }
+
+    fn rti(&mut self) {
+        let flags = self.pull();
+        self.cpu.status = flags;
+        self.cpu.set_flag(Flags6502::C, 0x01 & flags != 0);
+        self.cpu.set_flag(Flags6502::Z, 0x02 & flags != 0);
+        self.cpu.set_flag(Flags6502::I, 0x04 & flags != 0);
+        self.cpu.set_flag(Flags6502::B, 0x10 & flags != 0);
+        self.cpu.set_flag(Flags6502::U, 0x20 & flags != 0);
+        self.cpu.set_flag(Flags6502::V, 0x40 & flags != 0);
+        self.cpu.set_flag(Flags6502::N, 0x80 & flags != 0);
+        self.cpu.set_flag(Flags6502::D, 0x08 & flags != 0);
+        let lo_pc = self.pull();
+        let hi_pc = self.pull();
+        let pc = (lo_pc as u16) | (hi_pc as u16);
+        self.cpu.pc = pc;
+    }
+
+    fn rts(&mut self) {
+        let lo_pc = self.pull();
+        let hi_pc = self.pull();
+        let pc = (lo_pc as u16) | (hi_pc as u16);
+        self.cpu.pc = pc - 1;
+    }
+
+    fn sbc(&mut self, val: u8) {
+        if !(self.cpu.get_flag(Flags6502::D)) {
+            self.adc(!val);
+            return;
+        }
+        let c = u16::from(self.cpu.get_flag(Flags6502::C));
+        let borrow = 1 - c;
+        let diff = (self.cpu.a as u16).wrapping_sub(val as u16).wrapping_sub(borrow);
+        self.cpu.set_flag(Flags6502::C, diff < 0x100);
+        self.cpu.set_flag(Flags6502::Z, (diff as u8) == 0);
+        self.cpu.set_flag(Flags6502::N, (diff & 0x80) != 0);
+        self.cpu.set_flag(Flags6502::V, ((self.cpu.a ^ (diff as u8)) & (self.cpu.a ^ val) & 0x80) != 0);
+        let mut lo = ((self.cpu.a & 0b00001111) as u16).wrapping_sub((val & 0b00001111) as u16).wrapping_sub(borrow);
+        if (lo & 0x10) != 0 {
+            lo = (lo.wrapping_sub(6) & 0b00001111).wrapping_sub(0x10);
+        }
+        let mut hi = ((self.cpu.a & 0b11110000) as u16).wrapping_sub((val & 0b11110000) as u16).wrapping_add(lo);
+        if (hi & 0x100) != 0 {
+            hi = hi.wrapping_sub(0x60);
+        }
+        self.cpu.a = hi as u8;
+    }
+
+    fn sec(&mut self) {
+        self.cpu.set_flag(Flags6502::C, true);
+    }
+
+    fn sed(&mut self) {
+        self.cpu.set_flag(Flags6502::D, true);
+    }
+
+    fn sei(&mut self) {
+        self.cpu.set_flag(Flags6502::I, true);
+    }
+
+    fn sta(&mut self, addr: u16) {
+        Bus::ram_write(&mut self.ram, addr, self.cpu.a);
+    }
+
+    fn stx(&mut self, addr: u16) {
+        Bus::ram_write(&mut self.ram, addr, self.cpu.x);
+    }
+
+    fn sty(&mut self, addr: u16) {
+        Bus::ram_write(&mut self.ram, addr, self.cpu.y);
+    }
+
+    fn tax(&mut self) {
+        self.cpu.x = self.cpu.a;
+        self.cpu.set_flag(Flags6502::Z, self.cpu.x == 0);
+        self.cpu.set_flag(Flags6502::N, self.cpu.x & 0x80 != 0);
+    }
+
+    fn tay(&mut self) {
+        self.cpu.y = self.cpu.a;
+        self.cpu.set_flag(Flags6502::Z, self.cpu.y == 0);
+        self.cpu.set_flag(Flags6502::N, self.cpu.y & 0x80 != 0);
+    }
+
+    fn tsx(&mut self) {
+        self.cpu.x = self.cpu.stkp;
+        self.cpu.set_flag(Flags6502::Z, self.cpu.x == 0);
+        self.cpu.set_flag(Flags6502::N, self.cpu.x & 0x80 != 0);
+    }
+
+    fn txa(&mut self) {
+        self.cpu.a = self.cpu.x;
+        self.cpu.set_flag(Flags6502::Z, self.cpu.a == 0);
+        self.cpu.set_flag(Flags6502::N, self.cpu.a & 0x80 != 0);
+    }
+
+    fn txs(&mut self) {
+        self.cpu.stkp = self.cpu.x;
+        self.cpu.set_flag(Flags6502::Z, self.cpu.stkp == 0);
+        self.cpu.set_flag(Flags6502::N, self.cpu.stkp & 0x80 != 0);
+    }
+
+    fn tya(&mut self) {
+        self.cpu.a = self.cpu.y;
+        self.cpu.set_flag(Flags6502::Z, self.cpu.a == 0);
+        self.cpu.set_flag(Flags6502::N, self.cpu.a & 0x80 != 0);
+    }
+
+
+
+
+
+
+
+
+
 
 
 
