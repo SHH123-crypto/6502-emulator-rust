@@ -91,7 +91,7 @@ CPU reset reads the reset vector at `$FFFC`/`$FFFD`, initializes the registers, 
 
 ## Development Roadmap
 
-- [ ] Add the complete 6502 opcode table
+- [x] Add the complete 6502 opcode table
 - [ ] Implement addressing modes
 - [ ] Implement instruction execution
 - [ ] Add stack and interrupt handling

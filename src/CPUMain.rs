@@ -1,4 +1,7 @@
 use core::ops::Not;
+use core::str;
+use crate::opcode;
+use crate::opcode;
 
 
 
@@ -53,6 +56,16 @@ pub mod Bus {
         //}
     }
 }
+
+
+
+pub struct Instruction {
+    name: &'static str,
+    func: fn(&mut Emulator, u8, u16),
+    mode: AddressingMode,
+    cycles: u8
+}
+
 
 #[repr(u8)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -110,6 +123,8 @@ impl cpuReg {
 
 impl Emulator {
 
+    mod opcode;
+
     fn push(&mut self, value: u8) {
         let addr = 0x0100 + self.cpu.stkp as u16;
         Bus::ram_write(&mut self.ram, addr, value);
@@ -141,7 +156,7 @@ impl Emulator {
         val
     }
 
-    fn adc(&mut self, val: u8) {
+    fn adc(&mut self, val: u8, _addr: u16) {
         let a = self.cpu.a;
         let carry_in = u16::from(self.cpu.get_flag(Flags6502::C));
         let binary_sum = a as u16 + val as u16 + carry_in;
@@ -180,13 +195,13 @@ impl Emulator {
         self.cpu.a = sum as u8;
     }
 
-    fn and(&mut self, val: u8) {
+    fn and(&mut self, val: u8, _addr: u16) {
         let result = val & self.cpu.a;
         self.cpu.set_flag(Flags6502::Z, result == 0);
         self.cpu.set_flag(Flags6502::N, result & 0x80 != 0);
     }
 
-    fn asl(&mut self, mut mem_val: u8) {
+    fn asl(&mut self, mut mem_val: u8, _addr: u16) {
         if mem_val == 0 {
             mem_val = self.cpu.a;
         }
@@ -203,50 +218,50 @@ impl Emulator {
         }
     }
 
-    fn bcc(&mut self, offset: u8) {
+    fn bcc(&mut self, offset: u8, _addr: u16) {
         if !self.cpu.get_flag(Flags6502::C) {
             self.cpu.pc = self.cpu.pc.wrapping_add(offset as u16);
         }
     }
 
-    fn bcs(&mut self, offset: u8) {
+    fn bcs(&mut self, offset: u8, _addr: u16) {
         if self.cpu.get_flag(Flags6502::C) {
             self.cpu.pc = self.cpu.pc.wrapping_add(offset as u16);
         }
     }
 
-    fn beq(&mut self, offset: u8) {
+    fn beq(&mut self, offset: u8, _addr: u16) {
         if self.cpu.get_flag(Flags6502::Z) {
             self.cpu.pc = self.cpu.pc.wrapping_add(offset as u16);
         }
     }
 
-    fn bit(&mut self, val: u8) {
+    fn bit(&mut self, val: u8, _addr: u16) {
         let result = self.cpu.a & val;
         self.cpu.set_flag(Flags6502::Z, result == 0);
         self.cpu.set_flag(Flags6502::V, val & 0x40 != 0);
         self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
     }
 
-    fn bmi(&mut self, offset: u8) {
+    fn bmi(&mut self, offset: u8, _addr: u16) {
         if self.cpu.get_flag(Flags6502::N) {
             self.cpu.pc = self.cpu.pc.wrapping_add(offset as u16);
         }
     }
 
-    fn bne(&mut self, offset: u8) {
+    fn bne(&mut self, offset: u8, _addr: u16) {
         if !self.cpu.get_flag(Flags6502::Z) {
             self.cpu.pc = self.cpu.pc.wrapping_add(offset as u16);
         }
     }
 
-    fn bpl(&mut self, offset: u8) {
+    fn bpl(&mut self, offset: u8, _addr: u16) {
         if !self.cpu.get_flag(Flags6502::N) {
             self.cpu.pc = self.cpu.pc.wrapping_add(offset as u16);
         }
     }
 
-    fn brk(&mut self) {
+    fn brk(&mut self, _val: u8, _addr: u16) {
         let ret_addr = self.cpu.pc + 2;
         let lo: u8 = (ret_addr >> 8) as u8;
         let hi: u8 = ret_addr as u8;
@@ -255,60 +270,60 @@ impl Emulator {
         self.cpu.set_flag(Flags6502::B, false);
     }
 
-    fn bvc(&mut self, offset: u8) {
+    fn bvc(&mut self, offset: u8, _addr: u16) {
         if self.cpu.get_flag(Flags6502::V) {
             self.cpu.pc = self.cpu.pc.wrapping_add(offset as u16);
         }
     }
 
-    fn bvs(&mut self, offset: u8) {
+    fn bvs(&mut self, offset: u8, _addr: u16) {
         if !self.cpu.get_flag(Flags6502::V) {
             self.cpu.pc = self.cpu.pc.wrapping_add(offset as u16);
         }
     }
 
-    fn clc(&mut self) {
+    fn clc(&mut self, _val: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::C, false);
     }
 
-    fn cld(&mut self) {
+    fn cld(&mut self, _val: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::D, false);
     }
 
-    fn cli(&mut self) {
+    fn cli(&mut self, _val: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::I, false);
     }
 
-    fn clv(&mut self) {
+    fn clv(&mut self, _val: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::V, false);
     }
 
-    fn cmp(&mut self, operand: u8) {
+    fn cmp(&mut self, operand: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::C, self.cpu.a >= operand);
         self.cpu.set_flag(Flags6502::Z, self.cpu.a == operand);
         self.cpu.set_flag(Flags6502::N, self.cpu.a < operand);
     }
 
-    fn cpx(&mut self, operand: u8) {
+    fn cpx(&mut self, operand: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::C, self.cpu.x >= operand);
         self.cpu.set_flag(Flags6502::Z, self.cpu.x == operand);
         self.cpu.set_flag(Flags6502::N, self.cpu.x < operand);
     }
 
-    fn cpy(&mut self, operand: u8) {
+    fn cpy(&mut self, operand: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::C, self.cpu.y >= operand);
         self.cpu.set_flag(Flags6502::Z, self.cpu.y == operand);
         self.cpu.set_flag(Flags6502::N, self.cpu.y < operand);
     }
 
-    fn dec(&mut self, mut operand: u8) -> u8 {
+    fn dec(&mut self, mut operand: u8, _addr: u16) -> u8 {
         operand -= 1;
         self.cpu.set_flag(Flags6502::N, operand & 0x80 != 0);
         self.cpu.set_flag(Flags6502::Z, operand == 0);
         operand
     }
 
-    fn dex(&mut self) {
+    fn dex(&mut self, _val: u8, _addr: u16) {
         self.cpu.x -= 1;
         if self.cpu.x < 0 {
             self.cpu.set_flag(Flags6502::N, true);
@@ -318,7 +333,7 @@ impl Emulator {
         }
     }
 
-    fn dey(&mut self) {
+    fn dey(&mut self, _val: u8, _addr: u16) {
         self.cpu.y -= 1;
         if self.cpu.y < 0 {
             self.cpu.set_flag(Flags6502::N, true);
@@ -328,13 +343,13 @@ impl Emulator {
         }
     }
 
-    fn eor(&mut self, operand: u8) {
+    fn eor(&mut self, operand: u8, _addr: u16) {
         let result = self.cpu.a ^ operand;
         self.cpu.set_flag(Flags6502::Z, result == 0);
         self.cpu.set_flag(Flags6502::N, result & 0x80 != 0);
     }
 
-    fn inc(&mut self, mut operand: u8) -> u8 {
+    fn inc(&mut self, mut operand: u8, _addr: u16) -> u8 {
         operand += 1;
         if operand < 0 {
             self.cpu.set_flag(Flags6502::N, true);
@@ -345,13 +360,13 @@ impl Emulator {
         operand
     }
 
-    fn inx(&mut self) {
+    fn inx(&mut self, _val: u8, _addr: u16) {
         self.cpu.x += 1;
         self.cpu.set_flag(Flags6502::N, self.cpu.x & 0x80 != 0);
         self.cpu.set_flag(Flags6502::Z, self.cpu.x == 0);
     }
 
-    fn iny(&mut self) {
+    fn iny(&mut self, _val: u8, _addr: u16) {
         self.cpu.y += 1;
         if self.cpu.y < 0 {
             self.cpu.set_flag(Flags6502::N, true);
@@ -361,35 +376,35 @@ impl Emulator {
         }
     }
 
-    fn jmp(&mut self, addr: u16) {
+    fn jmp(&mut self, _val: u8, addr: u16) {
         self.cpu.pc = addr;
     }
 
-    fn jsr(&mut self) {
+    fn jsr(&mut self, _val: u8, _addr: u16) {
         let ret_addr = self.cpu.pc - 1;
         self.push((ret_addr >> 8) as u8);
         self.push(ret_addr as u8);
     }
 
-    fn lda(&mut self, val: u8) {
+    fn lda(&mut self, val: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::Z, val == 0);
         self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
         self.cpu.a = val;
     }
 
-    fn ldx(&mut self, val: u8) {
+    fn ldx(&mut self, val: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::Z, val == 0);
         self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
         self.cpu.x = val;
     }
 
-    fn ldy(&mut self, val: u8) {
+    fn ldy(&mut self, val: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::Z, val == 0);
         self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
         self.cpu.y = val;
     }
 
-    fn lsr(&mut self, mut val: u8) {
+    fn lsr(&mut self, mut val: u8, _addr: u16) {
         if val == 0 {
             val = self.cpu.a;
         }
@@ -405,32 +420,32 @@ impl Emulator {
         }
     }
 
-    fn nop() {
+    fn nop(&mut self, _val: u8, _addr: u16) {
         ()
     }
 
-    fn ora(&mut self, val: u8) {
+    fn ora(&mut self, val: u8, _addr: u16) {
         let result = val | self.cpu.a;
         self.cpu.set_flag(Flags6502::Z, result == 0);
         self.cpu.set_flag(Flags6502::N, result & 0x80 != 0);
     }
 
-    fn pha(&mut self) {
+    fn pha(&mut self, _val: u8, _addr: u16) {
         self.push(self.cpu.a);
     }
 
-    fn php(&mut self) {
+    fn php(&mut self, _val: u8, _addr: u16) {
         self.push(self.cpu.status);
     }
 
-    fn pla(&mut self) {
+    fn pla(&mut self, _val: u8, _addr: u16) {
         let val = self.pull();
         self.cpu.set_flag(Flags6502::Z, val == 0);
         self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
         self.cpu.a = val;
     }
 
-    fn plp(&mut self) {
+    fn plp(&mut self, _val: u8, _addr: u16) {
         let val = self.pull();
         self.cpu.status = val;
         self.cpu.set_flag(Flags6502::C, 0x01 & val != 0);
@@ -443,7 +458,7 @@ impl Emulator {
         self.cpu.set_flag(Flags6502::N, 0x80 & val != 0);
     }
 
-    fn rol(&mut self, mut val: u8) {
+    fn rol(&mut self, mut val: u8, _addr: u16) {
         if val == 0 {
             val = self.cpu.a;
         }
@@ -453,7 +468,7 @@ impl Emulator {
         self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
     }
 
-    fn ror(&mut self, mut val: u8) {
+    fn ror(&mut self, mut val: u8, _addr: u16) {
         if val == 0 {
             val = self.cpu.a;
         }
@@ -463,7 +478,7 @@ impl Emulator {
         self.cpu.set_flag(Flags6502::N, val & 0x80 != 0);
     }
 
-    fn rti(&mut self) {
+    fn rti(&mut self, _val: u8, _addr: u16) {
         let flags = self.pull();
         self.cpu.status = flags;
         self.cpu.set_flag(Flags6502::C, 0x01 & flags != 0);
@@ -480,16 +495,16 @@ impl Emulator {
         self.cpu.pc = pc;
     }
 
-    fn rts(&mut self) {
+    fn rts(&mut self, _val: u8, _addr: u16) {
         let lo_pc = self.pull();
         let hi_pc = self.pull();
         let pc = (lo_pc as u16) | (hi_pc as u16);
         self.cpu.pc = pc - 1;
     }
 
-    fn sbc(&mut self, val: u8) {
+    fn sbc(&mut self, val: u8, _addr: u16) {
         if !(self.cpu.get_flag(Flags6502::D)) {
-            self.adc(!val);
+            self.adc(!val, _addr);
             return;
         }
         let c = u16::from(self.cpu.get_flag(Flags6502::C));
@@ -510,65 +525,88 @@ impl Emulator {
         self.cpu.a = hi as u8;
     }
 
-    fn sec(&mut self) {
+    fn sec(&mut self, _val: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::C, true);
     }
 
-    fn sed(&mut self) {
+    fn sed(&mut self, _val: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::D, true);
     }
 
-    fn sei(&mut self) {
+    fn sei(&mut self, _val: u8, _addr: u16) {
         self.cpu.set_flag(Flags6502::I, true);
     }
 
-    fn sta(&mut self, addr: u16) {
+    fn sta(&mut self, _val: u8, addr: u16) {
         Bus::ram_write(&mut self.ram, addr, self.cpu.a);
     }
 
-    fn stx(&mut self, addr: u16) {
+    fn stx(&mut self, _val: u8, addr: u16) {
         Bus::ram_write(&mut self.ram, addr, self.cpu.x);
     }
 
-    fn sty(&mut self, addr: u16) {
+    fn sty(&mut self, _val: u8, addr: u16) {
         Bus::ram_write(&mut self.ram, addr, self.cpu.y);
     }
 
-    fn tax(&mut self) {
+    fn tax(&mut self, _val: u8, _addr: u16) {
         self.cpu.x = self.cpu.a;
         self.cpu.set_flag(Flags6502::Z, self.cpu.x == 0);
         self.cpu.set_flag(Flags6502::N, self.cpu.x & 0x80 != 0);
     }
 
-    fn tay(&mut self) {
+    fn tay(&mut self, _val: u8, _addr: u16) {
         self.cpu.y = self.cpu.a;
         self.cpu.set_flag(Flags6502::Z, self.cpu.y == 0);
         self.cpu.set_flag(Flags6502::N, self.cpu.y & 0x80 != 0);
     }
 
-    fn tsx(&mut self) {
+    fn tsx(&mut self, _val: u8, _addr: u16) {
         self.cpu.x = self.cpu.stkp;
         self.cpu.set_flag(Flags6502::Z, self.cpu.x == 0);
         self.cpu.set_flag(Flags6502::N, self.cpu.x & 0x80 != 0);
     }
 
-    fn txa(&mut self) {
+    fn txa(&mut self, _val: u8, _addr: u16) {
         self.cpu.a = self.cpu.x;
         self.cpu.set_flag(Flags6502::Z, self.cpu.a == 0);
         self.cpu.set_flag(Flags6502::N, self.cpu.a & 0x80 != 0);
     }
 
-    fn txs(&mut self) {
+    fn txs(&mut self, _val: u8, _addr: u16) {
         self.cpu.stkp = self.cpu.x;
         self.cpu.set_flag(Flags6502::Z, self.cpu.stkp == 0);
         self.cpu.set_flag(Flags6502::N, self.cpu.stkp & 0x80 != 0);
     }
 
-    fn tya(&mut self) {
+    fn tya(&mut self, _val: u8, _addr: u16) {
         self.cpu.a = self.cpu.y;
         self.cpu.set_flag(Flags6502::Z, self.cpu.a == 0);
         self.cpu.set_flag(Flags6502::N, self.cpu.a & 0x80 != 0);
     }
+
+
+
+    fn execute(&mut self, opc: u8) {
+        let operation: opcode::Opcode = opcode::OPCODE_TABLE[opc as usize];
+        let op_mode: opcode::AddressingMode = operation.mode;
+        match op_mode {
+            opcode::AddressingMode::Accumulator => {}
+            opcode::AddressingMode::Immediate => {}
+            opcode::AddressingMode::Absolute => {}
+            opcode::AddressingMode::ZeroPage => {}
+            opcode::AddressingMode::ZeroPageX => {}
+            opcode::AddressingMode::ZeroPageY => {}
+            opcode::AddressingMode::AbsoluteX => {}
+            opcode::AddressingMode::AbsoluteY => {}
+            opcode::AddressingMode::Implied => {}
+            opcode::AddressingMode::Relative => {}
+            opcode::AddressingMode::IndexedIndirectX => {}
+            opcode::AddressingMode::IndirectIndexedY => {}
+            opcode::AddressingMode::Indirect => {}
+        }
+    }
+
 
 
 

@@ -7,7 +7,7 @@ use core::ffi::c_void;
 use core::panic::PanicInfo;
 pub mod CPUMain;
 pub mod logger;
-pub mod Opcode;
+pub mod opcode;
 use CPUMain::Bus;
 use CPUMain::CpuRam;
 use CPUMain::cpuReg;
